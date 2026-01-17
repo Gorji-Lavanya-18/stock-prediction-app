@@ -1,0 +1,35 @@
+[
+  {
+    "_id": { "$oid": "671410000000000000000001" },
+    "symbol": "AAPL",
+    "date": { "$date": "2025-10-17T12:00:00Z" },
+    "open_price": 188.50,
+    "high_price": 191.00,
+    "low_price": 187.90,
+    "close_price": 190.25,
+    "volume": 45678900,
+    "created_at": { "$date": "2025-10-17T12:00:00Z" }
+  },
+  {
+    "_id": { "$oid": "671410000000000000000002" },
+    "symbol": "GOOGL",
+    "date": { "$date": "2025-10-17T12:00:00Z" },
+    "open_price": 2850.20,
+    "high_price": 2870.50,
+    "low_price": 2845.00,
+    "close_price": 2860.75,
+    "volume": 2986700,
+    "created_at": { "$date": "2025-10-17T12:00:00Z" }
+  },
+  {
+    "_id": { "$oid": "671410000000000000000003" },
+    "symbol": "TSLA",
+    "date": { "$date": "2025-10-17T12:00:00Z" },
+    "open_price": 252.00,
+    "high_price": 256.00,
+    "low_price": 251.50,
+    "close_price": 255.60,
+    "volume": 35678000,
+    "created_at": { "$date": "2025-10-17T12:00:00Z" }
+  }
+]
