@@ -1,8 +1,3 @@
-{
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview",
-    "lint": "eslint src --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
-  }
-}
+version https://git-lfs.github.com/spec/v1
+oid sha256:d7d4dfa23bdc94e3883a76bca8961f618eaa2e5bfa608be3e84f4f56a470ce0a
+size 205
