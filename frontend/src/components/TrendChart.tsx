@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Loader2 } from "lucide-react";
-import { fetchStockData } from "@/services/stockApi";
+import { fetchStockData } from "@/services/api";
 
 interface TrendChartProps {
   selectedStock: string | null;

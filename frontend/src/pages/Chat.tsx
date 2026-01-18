@@ -1,189 +1,173 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { useEffect, useState, useRef } from "react";
-import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
-import { Navbar } from "@/components/Navbar";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card } from "@/components/ui/card";
-import { Send, Bot, User as UserIcon, Loader2 } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import React, { useState, useEffect, useRef } from 'react';
+import Navbar from '@/components/Navbar';
+import { useAuth } from '@/contexts/AuthContext';
+import { chatApi } from '@/services/api';
+import { useToast } from '@/hooks/use-toast';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Send, Bot, User, Trash2 } from 'lucide-react';
 
 interface Message {
-  role: "user" | "assistant";
+  id: string;
+  role: 'user' | 'assistant';
   content: string;
+  created_at: string;
 }
 
 const Chat = () => {
-  const [user, setUser] = useState<any>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const { toast } = useToast();
+  
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) {
-        navigate("/auth");
-      } else {
-        setUser(session.user);
-        loadChatHistory(session.user.id);
-      }
-    });
-  }, [navigate]);
+    loadMessages();
+  }, []);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
   }, [messages]);
 
-  const loadChatHistory = async (userId: string) => {
+  const loadMessages = async () => {
     try {
-      const { data, error } = await supabase
-        .from("chat_messages")
-        .select("*")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: true })
-        .limit(50);
-
-      if (error) throw error;
-      if (data) {
-        setMessages(data.map((msg) => ({ role: msg.role as "user" | "assistant", content: msg.content })));
-      }
+      const data = await chatApi.getMessages();
+      setMessages(data);
     } catch (error) {
-      console.error("Error loading chat history:", error);
+      console.error('Failed to load messages:', error);
     }
   };
 
-  const sendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!input.trim() || loading) return;
-
-    const userMessage: Message = { role: "user", content: input };
-    setMessages((prev) => [...prev, userMessage]);
-    setInput("");
+  const handleSend = async () => {
+    if (!input.trim()) return;
+    
+    const userMessage = input.trim();
+    setInput('');
     setLoading(true);
 
     try {
       // Save user message
-      await supabase.from("chat_messages").insert({
-        user_id: user.id,
-        role: "user",
-        content: input,
-      });
+      const savedUserMsg = await chatApi.saveMessage('user', userMessage);
+      setMessages((prev) => [...prev, savedUserMsg as Message]);
 
-      // Call AI function
-      const { data, error } = await supabase.functions.invoke("stock-ai-chat", {
-        body: { message: input, userId: user.id },
-      });
-
-      if (error) throw error;
-
-      const assistantMessage: Message = {
-        role: "assistant",
-        content: data.response || "I'm here to help with your stock investment questions!",
-      };
-
-      setMessages((prev) => [...prev, assistantMessage]);
-
-      // Save assistant message
-      await supabase.from("chat_messages").insert({
-        user_id: user.id,
-        role: "assistant",
-        content: assistantMessage.content,
-      });
+      // Simulate AI response (replace with actual AI API)
+      const aiResponse = generateMockResponse(userMessage);
+      const savedAiMsg = await chatApi.saveMessage('assistant', aiResponse);
+      setMessages((prev) => [...prev, savedAiMsg as Message]);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to get response",
-        variant: "destructive",
-      });
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
     } finally {
       setLoading(false);
     }
   };
 
+  const handleClearChat = async () => {
+    try {
+      await chatApi.clearMessages();
+      setMessages([]);
+      toast({ title: 'Chat Cleared', description: 'All messages have been deleted.' });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } catch (error: any) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    }
+  };
+
+  const generateMockResponse = (question: string): string => {
+    const q = question.toLowerCase();
+    if (q.includes('predict') || q.includes('price')) {
+      return "To get a stock prediction, go to the Dashboard and use the ML Prediction feature. You can choose from Random Forest, SVM, or Decision Tree models.";
+    }
+    if (q.includes('watchlist')) {
+      return "You can add stocks to your watchlist from the Dashboard. Just enter a stock symbol and click 'Add'. Your watchlist will show real-time prices!";
+    }
+    if (q.includes('model') || q.includes('algorithm')) {
+      return "We offer three ML models:\n\n1. **Random Forest** - Best for general predictions\n2. **SVM** - Good for complex patterns\n3. **Decision Tree** - Fast and interpretable";
+    }
+    return "I'm your Stock AI Assistant! I can help you with:\n- Stock predictions\n- Watchlist management\n- Understanding ML models\n\nWhat would you like to know?";
+  };
+
   return (
     <div className="min-h-screen bg-background">
-      <Navbar user={user} />
-
-      <div className="container mx-auto px-4 pt-24 pb-6 max-w-4xl">
-        <div className="mb-6">
-          <h1 className="text-3xl font-bold mb-2">
-            <span className="bg-gradient-primary bg-clip-text text-transparent">AI Investment Assistant</span>
-          </h1>
-          <p className="text-muted-foreground">Get personalized stock advice and market insights</p>
-        </div>
-
-        <Card className="h-[calc(100vh-16rem)] flex flex-col bg-card/50 backdrop-blur-sm border-border">
-          <div className="flex-1 overflow-y-auto p-6 space-y-4">
-            {messages.length === 0 && (
-              <div className="text-center text-muted-foreground py-12">
-                <Bot className="h-12 w-12 mx-auto mb-4 text-primary" />
-                <p className="text-lg font-medium mb-2">Welcome to your AI Assistant</p>
-                <p className="text-sm">Ask me anything about stock investing, market trends, or company analysis</p>
-              </div>
-            )}
-
-            {messages.map((message, index) => (
-              <div
-                key={index}
-                className={`flex gap-3 ${message.role === "user" ? "justify-end" : "justify-start"}`}
-              >
-                {message.role === "assistant" && (
-                  <div className="w-8 h-8 rounded-full bg-gradient-primary flex items-center justify-center flex-shrink-0">
-                    <Bot className="h-5 w-5 text-primary-foreground" />
-                  </div>
-                )}
-                <div
-                  className={`max-w-[80%] rounded-lg p-4 ${
-                    message.role === "user"
-                      ? "bg-gradient-primary text-primary-foreground"
-                      : "bg-background/80 border border-border"
-                  }`}
-                >
-                  <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+      <Navbar />
+      
+      <main className="container mx-auto px-4 py-8">
+        <Card className="max-w-3xl mx-auto h-[600px] flex flex-col">
+          <CardHeader className="flex-row justify-between items-center">
+            <CardTitle className="flex items-center gap-2">
+              <Bot className="h-5 w-5" />
+              AI Stock Assistant
+            </CardTitle>
+            <Button variant="ghost" size="sm" onClick={handleClearChat}>
+              <Trash2 className="h-4 w-4 mr-2" />
+              Clear
+            </Button>
+          </CardHeader>
+          
+          <CardContent className="flex-1 flex flex-col overflow-hidden">
+            <ScrollArea className="flex-1 pr-4" ref={scrollRef}>
+              {messages.length === 0 ? (
+                <div className="text-center text-muted-foreground py-8">
+                  <Bot className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>Start a conversation with your AI assistant!</p>
                 </div>
-                {message.role === "user" && (
-                  <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center flex-shrink-0">
-                    <UserIcon className="h-5 w-5" />
-                  </div>
-                )}
-              </div>
-            ))}
-
-            {loading && (
-              <div className="flex gap-3 justify-start">
-                <div className="w-8 h-8 rounded-full bg-gradient-primary flex items-center justify-center flex-shrink-0">
-                  <Bot className="h-5 w-5 text-primary-foreground" />
+              ) : (
+                <div className="space-y-4">
+                  {messages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className={`flex gap-3 ${
+                        msg.role === 'user' ? 'justify-end' : 'justify-start'
+                      }`}
+                    >
+                      {msg.role === 'assistant' && (
+                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                          <Bot className="h-4 w-4 text-primary" />
+                        </div>
+                      )}
+                      <div
+                        className={`max-w-[80%] p-3 rounded-lg ${
+                          msg.role === 'user'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-muted'
+                        }`}
+                      >
+                        <p className="whitespace-pre-wrap">{msg.content}</p>
+                      </div>
+                      {msg.role === 'user' && (
+                        <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+                          <User className="h-4 w-4 text-primary-foreground" />
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
-                <div className="bg-background/80 border border-border rounded-lg p-4">
-                  <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                </div>
-              </div>
-            )}
+              )}
+            </ScrollArea>
 
-            <div ref={messagesEndRef} />
-          </div>
-
-          <form onSubmit={sendMessage} className="p-4 border-t border-border">
-            <div className="flex gap-2">
+            <div className="flex gap-2 mt-4 pt-4 border-t">
               <Input
+                placeholder="Ask about stocks, predictions, or trading..."
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask about stocks, investments, market trends..."
+                onKeyPress={(e) => e.key === 'Enter' && handleSend()}
                 disabled={loading}
-                className="bg-background/50"
               />
-              <Button type="submit" disabled={loading} className="bg-gradient-primary">
+              <Button onClick={handleSend} disabled={loading || !input.trim()}>
                 <Send className="h-4 w-4" />
               </Button>
             </div>
-          </form>
+          </CardContent>
         </Card>
-      </div>
+      </main>
     </div>
   );
 };
+
 export default Chat;

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Search, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchStockData } from "@/services/stockApi";
+import { fetchStockData } from "@/services/api";
 
 interface StockSearchProps {
   onSelectStock: (symbol: string) => void;

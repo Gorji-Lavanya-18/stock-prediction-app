@@ -5,6 +5,9 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Suppress Tailwind unknown at-rule warnings */
+@layer base {}
+
 /* 2. Custom design system variables */
 @layer base {
   :root {
